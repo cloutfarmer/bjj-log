@@ -10,13 +10,14 @@ Built with Next.js, React, TypeScript, and Postgres, and deployed on Vercel. I u
 
 ## Features
 
-- Four screens with one navigation: Journal, Calendar, Tags, and Untagged. A tab bar on phones, header links on wider screens
+- Five screens with one navigation: Journal, Calendar, Review, Tags, and Untagged. A tab bar on phones, header links on wider screens
 - A week strip on the journal and a full month on the Calendar screen, with entry dots tinted by gi or no-gi
 - Notes for each training day, with multi-select session types such as class, drilling, and open mat
 - Long entries that collapse behind a "Show more" toggle
 - Technique tags: up to five per note, added by hand, from one-tap suggestions, or by optional AI tagging. Each tag sits in a broad bucket such as guard or passing
 - A Tags screen that lists every tag with its note count and the last time you trained it, opens every note for a tag, and searches note text. An Untagged screen works through old notes with no tag
 - Ramble mode: dictate a messy note with the phone keyboard, press "Summarise ramble", and get it organised into what you learned, what worked, problems, questions and next-time items, with your words kept underneath exactly as you said them
+- A Review screen: check in at the gym to get one brief built only from your recent notes, with each point linked to the note it came from, a focus for today, and up to three measurable goals you answer after training
 - Fix a wrong tag from its page: merge it into the right tag or delete it from every note
 - A note cleaner that suggests spelling fixes for technique names, such as "de la hiva" to "de la riva", with no AI call, plus a grammar check on request. Nothing changes until you accept it
 - Password-protected access with signed, expiring sessions

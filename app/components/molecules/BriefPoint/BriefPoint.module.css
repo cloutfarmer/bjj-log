@@ -1,0 +1,16 @@
+.point {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.text {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

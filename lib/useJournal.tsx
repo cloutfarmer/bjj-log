@@ -1,14 +1,15 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { deleteTag, fetchUsage, mergeTags, requestClean, requestCleanup, requestRamble } from "./aiClient";
+import { deleteTag, fetchBriefDay, fetchTagBrief, fetchUsage, mergeTags, requestBrief, requestClean, requestCleanup, requestRamble } from "./aiClient";
 import { clearDraft } from "./drafts";
 import { isDate, isEmptyEntry, parseEntry } from "./entries";
 import { SaveConflictError, parseSavedEntry } from "./entrySync";
 import { applySaved, loadEntries, pauseRechecks, useJournal as useJournalStore } from "./journalStore";
 import { useTagState } from "./useTagState";
 
-import type { AiUsage, TagMerge, TagState, TextEdit } from "./aiClient";
+import type { AiUsage, BriefDay, TagMerge, TagState, TextEdit } from "./aiClient";
+import type { Brief } from "./brief";
 import type { TagEditorProps } from "./useTagState";
 import type { Attire, JournalEntryData, SavedEntry } from "../app/types";
 
@@ -16,11 +17,12 @@ import type { Attire, JournalEntryData, SavedEntry } from "../app/types";
 export interface ScreenHrefs {
   journal: string;
   calendar: string;
+  review: string;
   tags: string;
   untagged: string;
 }
 
-export const APP_HREFS: ScreenHrefs = { journal: "/", calendar: "/calendar", tags: "/tags", untagged: "/untagged" };
+export const APP_HREFS: ScreenHrefs = { journal: "/", calendar: "/calendar", review: "/review", tags: "/tags", untagged: "/untagged" };
 
 export const tagHref = (hrefs: ScreenHrefs, name: string) => `${hrefs.tags}/${encodeURIComponent(name)}`;
 export const dayHref = (hrefs: ScreenHrefs, date: string) => `${hrefs.journal}?date=${date}`;
@@ -88,6 +90,14 @@ export interface JournalValue {
   checkGrammar?: (date: string, text: string) => Promise<TextEdit[] | null>;
   /** Present only when AI is available. Resolves to the organised draft, "" for nothing to organise, null on failure. */
   summariseRamble?: (date: string, text: string) => Promise<string | null>;
+  /** Present only when AI is available. The pre-training brief on the Review screen. */
+  brief?: BriefApi;
+}
+
+export interface BriefApi {
+  load: (date: string) => Promise<BriefDay | null>;
+  loadTag: (date: string, tag: string) => Promise<Brief | null>;
+  request: (date: string, tag?: string | null) => Promise<Brief | "check-in-first" | null>;
 }
 
 export const JournalContext = createContext<JournalValue | null>(null);
@@ -97,6 +107,8 @@ export function useJournal(): JournalValue {
   if (!value) throw new Error("useJournal needs a JournalProvider above it.");
   return value;
 }
+
+const BRIEF_API: BriefApi = { load: fetchBriefDay, loadTag: fetchTagBrief, request: requestBrief };
 
 const STORAGE_KEY = "bjj-log-entries";
 const DISCARD_PROMPT = "Discard unsaved changes?";
@@ -303,6 +315,7 @@ export function JournalProvider({ children }: { children: ReactNode }) {
     loadUsage: fetchUsage,
     checkGrammar: tagState?.available ? requestClean : undefined,
     summariseRamble: tagState?.available ? requestRamble : undefined,
+    brief: tagState?.available ? BRIEF_API : undefined,
   };
 
   return <JournalContext.Provider value={value}>{children}</JournalContext.Provider>;

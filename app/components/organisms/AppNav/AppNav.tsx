@@ -22,6 +22,11 @@ const ITEMS: { id: ScreenId; label: string; icon: ReactNode }[] = [
     icon: <><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></>,
   },
   {
+    id: "review",
+    label: "Review",
+    icon: <><rect x="5" y="4.5" width="14" height="16" rx="2" /><path d="M9 3.5h6v2.5H9z" /><path d="M8.5 12.5l2.2 2.2 4.8-4.7" /></>,
+  },
+  {
     id: "tags",
     label: "Tags",
     icon: <><path d="M4 5.5v5.7a2 2 0 0 0 .6 1.4l6.8 6.8a2 2 0 0 0 2.8 0l5.2-5.2a2 2 0 0 0 0-2.8L12.6 4.6A2 2 0 0 0 11.2 4H5.5A1.5 1.5 0 0 0 4 5.5z" /><circle cx="8.5" cy="8.5" r="1.1" /></>,

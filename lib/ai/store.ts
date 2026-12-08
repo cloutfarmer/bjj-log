@@ -265,6 +265,35 @@ export function deleteTag(name: string): Promise<number | null> {
   });
 }
 
+/** Notes before `before`, newest first, with their tags. With `tag`, only notes carrying it. */
+export async function recentNotes(
+  before: string,
+  limit: number,
+  tag: string | null = null,
+): Promise<{ date: string; text: string; sessionTypes: string[]; attire: "gi" | "nogi" | null; tags: string[] }[]> {
+  const { rows } = await database().query<{ date: string; text: string; sessionTypes: string[]; attire: "gi" | "nogi" | null; tags: string[] }>(
+    `SELECT e.entry_date::text AS date, e.text, e.session_types AS "sessionTypes", e.attire,
+            COALESCE((SELECT array_agg(t.tag ORDER BY t.created_at, t.tag) FROM bjj_entry_tags t WHERE t.entry_date = e.entry_date), '{}') AS tags
+     FROM bjj_entries e
+     WHERE e.entry_date < $1::date AND btrim(e.text) <> ''
+       AND ($3::text IS NULL OR EXISTS (SELECT 1 FROM bjj_entry_tags t WHERE t.entry_date = e.entry_date AND t.tag = $3))
+     ORDER BY e.entry_date DESC LIMIT $2`,
+    [before, limit, tag],
+  );
+  return rows;
+}
+
+/** The latest day briefs before `before`, newest first. Unusable-reply markers are skipped. */
+export async function pastBriefs(before: string, limit: number): Promise<{ date: string; output: unknown }[]> {
+  const { rows } = await database().query<{ date: string; output: unknown }>(
+    `SELECT scope AS date, output FROM bjj_ai_outputs
+     WHERE job = 'dailyBrief' AND scope ~ '^\\d{4}-\\d{2}-\\d{2}$' AND scope < $1 AND output -> $3 IS NULL
+     ORDER BY scope DESC LIMIT $2`,
+    [before, limit, INVALID_KEY],
+  );
+  return rows;
+}
+
 export async function usageByJob(): Promise<{ job: string; runs: number; inputTokens: number; outputTokens: number }[]> {
   const { rows } = await database().query<{ job: string; runs: number; inputTokens: number; outputTokens: number }>(
     `SELECT job, count(*)::int AS runs, COALESCE(sum(input_tokens), 0)::int AS "inputTokens", COALESCE(sum(output_tokens), 0)::int AS "outputTokens"

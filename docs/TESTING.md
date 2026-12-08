@@ -12,10 +12,10 @@ npm run lint
 npm run build
 git diff --check
 npm audit
-npx playwright test tests/stats.spec.ts tests/journal-store.spec.ts tests/ai-core.spec.ts tests/glossary.spec.ts tests/tag-index.spec.ts tests/ramble.spec.ts
+npx playwright test tests/stats.spec.ts tests/journal-store.spec.ts tests/ai-core.spec.ts tests/glossary.spec.ts tests/tag-index.spec.ts tests/ramble.spec.ts tests/review.spec.ts
 ```
 
-These six specs test pure functions and open no browser or server. The AI core spec
+These seven specs test pure functions and open no browser or server. The AI core spec
 uses a fake provider, so it makes no model call and spends no tokens.
 `npm run build` reads `.env.local` but doesn't apply migrations or change data.
 

@@ -16,12 +16,13 @@ import { buildPreviewFixtures } from "./fixtures";
 import styles from "./PreviewProvider.module.css";
 
 import type { EntryTags, TagState } from "../lib/aiClient";
-import type { JournalValue, ScreenHrefs } from "../lib/useJournal";
+import type { BriefApi, JournalValue, ScreenHrefs } from "../lib/useJournal";
+import type { Brief } from "../lib/brief";
 import type { JournalEntryData, SavedEntry } from "../app/types";
 
 type Fixtures = ReturnType<typeof buildPreviewFixtures>;
 
-const PREVIEW_HREFS: ScreenHrefs = { journal: "/dev", calendar: "/dev/calendar", tags: "/dev/tags", untagged: "/dev/untagged" };
+const PREVIEW_HREFS: ScreenHrefs = { journal: "/dev", calendar: "/dev/calendar", review: "/dev/review", tags: "/dev/tags", untagged: "/dev/untagged" };
 
 export default function PreviewProvider({ children }: { children: ReactNode }) {
   // Built after mount so the server and browser agree on "today".
@@ -108,6 +109,25 @@ export default function PreviewProvider({ children }: { children: ReactNode }) {
     ])));
     return true;
   }
+  // The Review screen on made-up briefs: checking in waits a moment, so "Making your review" shows.
+  const [briefToday, setBriefToday] = useState<Brief | null>(null);
+  const [tagBriefs, setTagBriefs] = useState<Record<string, Brief>>({});
+  const briefApi: BriefApi = {
+    load: async () => (fixtures ? { available: true, today: briefToday, last: fixtures.lastBrief } : null),
+    loadTag: async (_date, tag) => tagBriefs[tag] ?? null,
+    request: async (_date, tag) => {
+      if (!fixtures) return null;
+      await new Promise(resolve => setTimeout(resolve, 900));
+      if (tag) {
+        if (!briefToday) return "check-in-first";
+        const made = { ...fixtures.tagBrief, focus: fixtures.tagBrief.focus && { ...fixtures.tagBrief.focus } };
+        setTagBriefs(previous => ({ ...previous, [tag]: made }));
+        return made;
+      }
+      setBriefToday(fixtures.brief);
+      return fixtures.brief;
+    },
+  };
   // No model here: each sentence becomes a bullet, so the layout can be checked.
   async function summariseRamble(_date: string, text: string) {
     const raw = rambleSource(text);
@@ -185,6 +205,7 @@ export default function PreviewProvider({ children }: { children: ReactNode }) {
     removeTagEverywhere,
     loadUsage: async () => fixtures?.usage ?? null,
     summariseRamble,
+    brief: briefApi,
   };
 
   return (

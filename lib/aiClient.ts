@@ -2,6 +2,8 @@
  * (network error, non-2xx, bad JSON) and never throws, because tagging is optional: the
  * journal must work exactly as before when the routes are missing or unavailable. */
 
+import { parseBrief, type Brief } from "./brief";
+
 export type TagSource = "code" | "ai" | "user";
 export type EntryTag = { name: string; source: TagSource };
 export type EntryTags = { tags: EntryTag[]; byUser: boolean };
@@ -177,6 +179,56 @@ export async function deleteTag(name: string): Promise<boolean> {
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+export type BriefDay = { available: boolean; today: Brief | null; last: { date: string; brief: Brief } | null };
+
+/** Today's saved brief and the latest earlier one. Makes nothing. */
+export async function fetchBriefDay(date: string): Promise<BriefDay | null> {
+  try {
+    const response = await fetch(`/api/ai/brief?date=${encodeURIComponent(date)}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    if (!isRecord(body)) return null;
+    const today = body.today === null ? null : parseBrief(body.today);
+    if (body.today !== null && today === null) return null;
+    let last: BriefDay["last"] = null;
+    if (isRecord(body.last) && typeof body.last.date === "string") {
+      const brief = parseBrief(body.last.brief);
+      if (brief) last = { date: body.last.date, brief };
+    }
+    return { available: body.available === true, today, last };
+  } catch {
+    return null;
+  }
+}
+
+/** A saved brief about one tag for that day, or null when there is none. */
+export async function fetchTagBrief(date: string, tag: string): Promise<Brief | null> {
+  try {
+    const response = await fetch(`/api/ai/brief?date=${encodeURIComponent(date)}&tag=${encodeURIComponent(tag)}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return isRecord(body) ? parseBrief(body.brief) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The check-in: makes the day's brief, or one tag's brief, once. Resolves to the brief,
+ * "check-in-first" for a tag brief before the day's check-in, or null on failure.
+ */
+export async function requestBrief(date: string, tag: string | null = null): Promise<Brief | "check-in-first" | null> {
+  try {
+    const response = await fetch("/api/ai/brief", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ date, tag }) });
+    if (response.status === 409) return "check-in-first";
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    return isRecord(body) ? parseBrief(body.brief) : null;
+  } catch {
+    return null;
   }
 }
 

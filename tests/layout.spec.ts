@@ -31,7 +31,7 @@ for (const width of [390, 1100]) {
     const nav = page.getByRole('navigation', { name: 'Main' });
     await page.getByRole('button', { name: /Oct 22, 2026/ }).click();
     await expect(page.getByRole('heading', { name: 'Thursday, October 22, 2026' })).toBeVisible();
-    for (const [name, path] of [['Calendar', '/calendar'], ['Tags', '/tags'], ['Untagged', '/untagged']] as const) {
+    for (const [name, path] of [['Calendar', '/calendar'], ['Review', '/review'], ['Tags', '/tags'], ['Untagged', '/untagged']] as const) {
       await nav.getByRole('link', { name }).click();
       await expect(page).toHaveURL(new RegExp(`${path}$`));
       await expect(nav.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');

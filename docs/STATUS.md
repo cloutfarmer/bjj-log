@@ -4,6 +4,14 @@ Each entry gives the date, environment, what ran, and the result.
 
 ## Verified
 
+- 2026-12-08, LOCAL, no database, on `claude/review-tab` (stacked on
+  `claude/tags-and-ramble`): `npm run typecheck`, `npm run lint`, `npm run build`,
+  `git diff --check`, and the seven pure specs in `docs/TESTING.md` passed. In the `/dev`
+  preview at 390 and 1280px on made-up briefs: check-in showed "Making your review…", then
+  the brief and today's goals; answers saved to today's note; a tag opened its own brief;
+  a citation opened that day's note; no console errors or sideways scrolling.
+  Not verified: the `dailyBrief` prompt against a model and the new queries against a
+  database.
 - 2026-12-08, LOCAL, no database, on `claude/tags-and-ramble`: `npm run typecheck`,
   `npm run lint`, `npm run build`, `git diff --check`, and the six pure specs in
   `docs/TESTING.md` passed. The build listed `/api/ai/ramble` and not `/dev`. In the `/dev`

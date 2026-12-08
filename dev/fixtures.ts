@@ -3,6 +3,7 @@
  * the start of last week. The calendar, stats, and week strip stay populated whatever
  * day the preview is opened. */
 import type { JournalEntryData } from "../app/types";
+import type { Brief } from "../lib/brief";
 
 function dateKey(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -103,5 +104,46 @@ export function buildPreviewFixtures(today: Date) {
       byUser: true,
     },
   };
-  return { entries, entryTags, tags: previewTags, featuredDate: keyFor(FEATURED_DAY), cleanupMerges: previewMerges, usage: previewUsage };
+  // Made-up briefs that cite the made-up notes above, so citations open real preview days.
+  const cite = (...days: number[]) => days.map(keyFor).filter(key => key < todayKey);
+  const brief: Brief = {
+    enough: true,
+    focus: {
+      text: "Knee cut against the knee shield: pin the far hip before sliding the knee through, then switch to a long step if they frame on your knee.",
+      dates: cite(-27, FEATURED_DAY),
+    },
+    comingUp: [
+      { text: "Knee cut passing, in 3 notes: against a strong knee shield, drilled both sides, and from headquarters.", dates: cite(-27, -5, FEATURED_DAY) },
+      { text: "Closed guard: posture control and retention drills.", dates: cite(-20, -4) },
+    ],
+    stuck: [
+      { text: "Caught in a triangle when your posture broke during rolls. Your note says to drill the underhook on the cut side, and it is still open.", dates: cite(FEATURED_DAY) },
+    ],
+    keepInMind: [
+      { text: "Underhook on the cut side before you commit to the knee cut.", dates: cite(FEATURED_DAY) },
+      { text: "Stay calm under side control: you wrote that rounds felt better when you slowed down.", dates: cite(6) },
+    ],
+    goals: [
+      "Get the underhook on the cut side before 3 knee cut attempts",
+      "Pin the far hip on every knee cut in rolls",
+      "Keep posture in closed guard for a full round without getting triangled",
+    ],
+  };
+  const lastBrief: Brief = {
+    enough: true,
+    focus: { text: "Closed guard posture: elbows in, hands on the hips before standing.", dates: cite(-20, -4) },
+    comingUp: [{ text: "Closed guard came up in 3 of your last notes.", dates: cite(-30, -20, -4) }],
+    stuck: [],
+    keepInMind: [{ text: "Front headlock: go-behind first, anaconda when they turn in.", dates: cite(-8) }],
+    goals: ["Stand up in closed guard twice without being swept"],
+  };
+  const tagBrief: Brief = {
+    ...brief,
+    comingUp: [{ text: "Knee cut is your most noted pass in the last month.", dates: cite(-27, -5, FEATURED_DAY) }],
+    stuck: [],
+  };
+  return {
+    entries, entryTags, tags: previewTags, featuredDate: keyFor(FEATURED_DAY), cleanupMerges: previewMerges, usage: previewUsage,
+    brief, lastBrief: { date: keyFor(2) < todayKey ? keyFor(2) : keyFor(-4), brief: lastBrief }, tagBrief,
+  };
 }

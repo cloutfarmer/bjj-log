@@ -35,8 +35,8 @@ constraint, so anything that plain code can do makes no model call.
 - **One path to a model.** `runJob` in `lib/ai/run.ts` is the only caller of a provider.
   Each job in `lib/ai/jobs/` has a fixed input builder, an output validator, a short
   system prompt, and a hard output-token cap. The jobs are `tagNote`, `cleanNote`,
-  `summariseRamble`, `tagCleanup`, and three registered but not yet called: `dailyBrief`, `weeklySummary`,
-  `monthlyRecap`.
+  `summariseRamble`, `tagCleanup`, `dailyBrief`, and two registered but not yet called:
+  `weeklySummary`, `monthlyRecap`.
 - **Saved outputs.** Each output is stored with a hash of the job name, prompt version,
   and input. A matching hash returns the saved output with no call. A reply the
   validator rejects is saved as a failure marker under the same hash: the input is sent
@@ -91,6 +91,22 @@ constraint, so anything that plain code can do makes no model call.
   (`lib/ramble.ts`). Everything stays in the note text, so there is no schema change. The
   user previews it and presses "Use this", then saves as usual. Summarising again starts
   from the words under the marker, never from an earlier summary.
+- **Review and check-in.** The Review screen (`/review`) has a "Check in for training"
+  button. It calls `POST /api/ai/brief`, which runs `dailyBrief` once per day: a second
+  press returns the saved brief, and there is no brief without a check-in. The brief reads
+  the last ten notes before today (a summarised ramble by its organised part), their open
+  `next:` items, and the last three briefs so it doesn't repeat itself. Every point must
+  cite the dates of the notes it came from (`lib/brief.ts` drops any that don't), so the
+  screen links each point to its note, and a thin set of notes gives "not enough yet"
+  instead of filler. The brief has a focus, what keeps coming up, what is stuck, what to
+  keep in mind, and up to three measurable goals. Checking in writes the goals into
+  today's note through the journal's own save as `goal: [ ]` lines (`lib/goals.ts`), which
+  marks today as a training day. After training, Hit it, Kind of or No set them to
+  `[x]`, `[~]` or `[-]`, and the next brief reads those answers from the note. Tapping one
+  of the last two weeks' tags makes a brief about that technique, once per tag per day and
+  only after the check-in, and can add its goals to today. No schema change: briefs are
+  saved outputs (scope `YYYY-MM-DD`, or `YYYY-MM-DD#tag:<name>`) and goals live in the
+  note text.
 - **Tag cleanup.** `tagCleanup` receives tag names and counts, never note text, and
   returns suggested merges. A merge happens only when the user accepts it.
 - **Cost.** Every model call records its job, model, and input and output token counts
@@ -108,6 +124,7 @@ a bottom tab bar at 768px and below, header links above that.
 |---|---|
 | `/` | Journal: the week strip, the selected day's entry, and recent entries |
 | `/calendar` | Calendar: the month grid, training stats, and the attire legend |
+| `/review` | Review: check in, today's brief with links to its notes, today's goals, recent tags |
 | `/tags` | Tags: search and every tag by bucket |
 | `/tags/<name>` | One tag: every note that carries it |
 | `/untagged` | Untagged: notes with no tag, auto-tagging, tag cleanup, and token usage |
