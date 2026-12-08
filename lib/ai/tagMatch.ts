@@ -97,8 +97,9 @@ export function matchTags(
 }
 
 /**
- * True when a code match cannot be trusted alone: no known tag matched, or a glossary
- * term unrelated to the matched tags is mentioned at least as often as the main one.
+ * True when a code match cannot be trusted alone: no known tag matched, or the note
+ * really mentions a glossary technique that the matched tags don't cover. One mention is
+ * enough, because a note often covers what was taught and then what came up in rolls.
  */
 export function needsModel(
   text: string,
@@ -115,9 +116,8 @@ export function needsModel(
     if (!t || known.has(t)) return false;
     return !matchedLower.some((m) => m.includes(t) || t.includes(m));
   });
-  const counts = countMentions(text, [...matched, ...terms], normalize);
-  const top = Math.max(...matched.map((n) => counts[n] ?? 0));
-  return terms.some((term) => (counts[term] ?? 0) >= top && (counts[term] ?? 0) > 0);
+  const counts = countMentions(text, terms, normalize);
+  return terms.some((term) => (counts[term] ?? 0) > 0);
 }
 
 export function matchTag(

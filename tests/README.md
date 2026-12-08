@@ -9,6 +9,7 @@ the server using Neon branch `dev`.
 | Journal store | `journal-store.spec.ts` | Pure function tests with made-up notes: versions, the collection tag, merging, and draft parsing. No server, browser, or database. Always safe |
 | AI core | `ai-core.spec.ts` | Pure function tests with a fake provider and an in-memory store. No server, browser, database, or model call. Always safe |
 | Tag index | `tag-index.spec.ts` | Pure function tests with made-up notes: the tag index, note search, and tag suggestions. No server, browser, or database. Always safe |
+| Ramble and tag names | `ramble.spec.ts` | Pure function tests with made-up notes: ramble formatting and splitting, the `summariseRamble` validator, and tag name folding. No server, browser, database, or model call. Always safe |
 | Glossary | `glossary.spec.ts` | Pure function tests with made-up sentences. No server, browser, or database. Always safe |
 | Layout | `layout.spec.ts` | Needs a running server, `BJJ_PASSWORD`, and Chrome. Mocks `/api/entries` and `/api/ai/*`, so it doesn't read or write journal data or call a model. Sets test notes in browser localStorage only. Checks the navigation on all four screens |
 | Access control | `storage.spec.ts`, first test | Needs a running server, `BJJ_PASSWORD`, and Chrome. Requests are rejected before any write, so no data changes |

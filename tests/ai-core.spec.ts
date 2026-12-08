@@ -162,10 +162,34 @@ test("extractJson reads the first complete JSON value", () => {
   expect(extractJson('see [1 then {"a":1}')).toBeUndefined();
 });
 
-test("tagNote keeps at most 3 tags", () => {
-  const items = ["a1", "b2", "c3", "d4", "e5"].map((tag) => ({ tag }));
+test("tagNote keeps at most 5 tags", () => {
+  const items = ["a1", "b2", "c3", "d4", "e5", "f6"].map((tag) => ({ tag }));
   const out = JOBS.tagNote.parseOutput(JSON.stringify({ tags: items }), { text: "x", tags: [] });
-  expect(out?.tags.map((t) => t.tag)).toEqual(["a1", "b2", "c3"]);
+  expect(out?.tags.map((t) => t.tag)).toEqual(["a1", "b2", "c3", "d4", "e5"]);
+});
+
+test("tagNote folds plurals, hyphens and misspellings into one name", () => {
+  const args = { text: "x", tags: ["heel hook", "k guard"] };
+  const raw = '{"tags":[{"tag":"Heel Hooks"},{"tag":"K-Guard"},{"tag":"kimoras","bucket":"submissions"},{"tag":"knee cuts","bucket":"passing"}]}';
+  expect(JOBS.tagNote.parseOutput(raw, args)).toEqual({
+    tags: [
+      { tag: "heel hook", bucket: null },
+      { tag: "k guard", bucket: null },
+      { tag: "kimura", bucket: "submissions" },
+      { tag: "knee cut", bucket: "passing" },
+    ],
+  });
+});
+
+test("tagNote lists tag counts and reads the organised part of a ramble", () => {
+  const input = JOBS.tagNote.buildInput({
+    text: "Learned / drilled\n- knee cut\n\n--- Ramble (as dictated) ---\nso um we did knee cuts and stuff",
+    tags: ["knee cut", "mount"],
+    counts: { "knee cut": 4 },
+  });
+  expect(input).toContain("tags: knee cut (4), mount (0)");
+  expect(input).toContain("note: Learned / drilled - knee cut");
+  expect(input).not.toContain("um we did");
 });
 
 test("tagNote returns null for a reply cut off mid-JSON", () => {
@@ -317,8 +341,12 @@ test("needsModel asks the model when known tags miss the main technique", () => 
   expect(needsModel(text, ["arm drag", "side control"], glossary)).toBe(true);
   expect(needsModel("nothing relevant", ["arm drag"], glossary)).toBe(true);
   expect(needsModel(text, ["leg drag"], glossary)).toBe(false);
+  // One mention of an untagged technique is enough: rolls often add a second topic.
   expect(
     needsModel("Leg drag, leg drag, then side control.", ["leg drag"], ["leg drag", "side control"]),
+  ).toBe(true);
+  expect(
+    needsModel("Leg drag, leg drag, then side control.", ["leg drag", "side control"], ["leg drag", "side control"]),
   ).toBe(false);
   expect(
     needsModel("Leg drag, leg drag, then side control, then side control, side control.", ["leg drag"], ["leg drag", "side control"]),

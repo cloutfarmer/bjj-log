@@ -6,6 +6,7 @@ import { isEmptyEntry } from "../../lib/entries";
 import { SaveConflictError, sameContent } from "../../lib/entrySync";
 import TagEditor from "./molecules/TagEditor/TagEditor";
 import NoteCleaner from "./organisms/NoteCleaner/NoteCleaner";
+import RambleSummary from "./organisms/RambleSummary/RambleSummary";
 import styles from "./JournalEntry.module.css";
 
 import type { TagEditorProps } from "../../lib/useTagState";
@@ -29,6 +30,8 @@ interface JournalEntryProps {
   onAdopt?: (date: string, current: SavedEntry | null) => void;
   /** Present only when the AI grammar check is available; it runs only on a button press. */
   onCheckGrammar?: (date: string, text: string) => Promise<{ from: string; to: string }[] | null>;
+  /** Present only when AI is available; it runs only on a button press and saves nothing. */
+  onSummariseRamble?: (date: string, text: string) => Promise<string | null>;
   /** Present only when tagging is available for this saved note; absent renders nothing new. */
   tagging?: TagEditorProps;
 }
@@ -58,7 +61,7 @@ function formatDateHeading(dateStr: string) {
 
 const PREVIEW_LINES = 6;
 
-export default function JournalEntry({ selectedDate, savedEntry, savedVersion, onSave, onDirtyChange, onAdopt, onCheckGrammar, tagging }: JournalEntryProps) {
+export default function JournalEntry({ selectedDate, savedEntry, savedVersion, onSave, onDirtyChange, onAdopt, onCheckGrammar, onSummariseRamble, tagging }: JournalEntryProps) {
   const [text, setText] = useState(savedEntry.text);
   const [sessionTypes, setSessionTypes] = useState(savedEntry.sessionTypes);
   const [attire, setAttire] = useState<Attire | null>(savedEntry.attire);
@@ -301,6 +304,14 @@ export default function JournalEntry({ selectedDate, savedEntry, savedVersion, o
             onApply={setText}
             onCheckGrammar={onCheckGrammar ? (draft) => onCheckGrammar(selectedDate, draft) : undefined}
           />
+          {onSummariseRamble && (
+            <RambleSummary
+              key={`ramble-${selectedDate}`}
+              text={text}
+              onApply={setText}
+              onSummarise={(draft) => onSummariseRamble(selectedDate, draft)}
+            />
+          )}
           <div className={styles.actions}>
             <button className={styles.saveBtn} onClick={handleSave}>
               {saving ? "Saving…" : "Save"}

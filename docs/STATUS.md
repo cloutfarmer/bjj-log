@@ -4,6 +4,14 @@ Each entry gives the date, environment, what ran, and the result.
 
 ## Verified
 
+- 2026-12-08, LOCAL, no database, on `claude/tags-and-ramble`: `npm run typecheck`,
+  `npm run lint`, `npm run build`, `git diff --check`, and the six pure specs in
+  `docs/TESTING.md` passed. The build listed `/api/ai/ramble` and not `/dev`. In the `/dev`
+  preview at 390px wide on made-up data: "Summarise ramble" showed a preview and "Use this"
+  put the organised note above the dictated words; on a tag's page, merge asked to confirm,
+  and delete removed the tag and returned to the Tags screen, with no console errors.
+  Not verified: the real `summariseRamble` and `tagNote` prompts against a model, and the
+  new store queries against a database.
 - 2026-11-08, PRODUCTION: `prod` at `639a36b` deployed. The commit's Vercel status on
   GitHub reads "Deployment has completed".
 - 2026-11-11, LOCAL, no database, on the agent-kit 1.3.0 adoption branch (`dev` at

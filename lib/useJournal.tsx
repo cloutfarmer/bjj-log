@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { fetchUsage, mergeTags, requestClean, requestCleanup } from "./aiClient";
+import { deleteTag, fetchUsage, mergeTags, requestClean, requestCleanup, requestRamble } from "./aiClient";
 import { clearDraft } from "./drafts";
 import { isDate, isEmptyEntry, parseEntry } from "./entries";
 import { SaveConflictError, parseSavedEntry } from "./entrySync";
@@ -81,9 +81,13 @@ export interface JournalValue {
   autoTag: (date: string) => Promise<boolean>;
   findMerges: () => Promise<TagMerge[] | null>;
   merge: (from: string, into: string) => Promise<boolean>;
+  /** Deletes a tag from every note, then reloads the tag state. */
+  removeTagEverywhere: (name: string) => Promise<boolean>;
   loadUsage: () => Promise<AiUsage | null>;
   /** Present only when the AI grammar check is available. */
   checkGrammar?: (date: string, text: string) => Promise<TextEdit[] | null>;
+  /** Present only when AI is available. Resolves to the organised draft, "" for nothing to organise, null on failure. */
+  summariseRamble?: (date: string, text: string) => Promise<string | null>;
 }
 
 export const JournalContext = createContext<JournalValue | null>(null);
@@ -291,8 +295,14 @@ export function JournalProvider({ children }: { children: ReactNode }) {
       await reload();
       return ok;
     },
+    removeTagEverywhere: async (name) => {
+      const ok = await deleteTag(name);
+      await reload();
+      return ok;
+    },
     loadUsage: fetchUsage,
     checkGrammar: tagState?.available ? requestClean : undefined,
+    summariseRamble: tagState?.available ? requestRamble : undefined,
   };
 
   return <JournalContext.Provider value={value}>{children}</JournalContext.Provider>;

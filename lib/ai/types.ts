@@ -1,6 +1,7 @@
 export type JobName =
   | "tagNote"
   | "cleanNote"
+  | "summariseRamble"
   | "tagCleanup"
   | "dailyBrief"
   | "weeklySummary"

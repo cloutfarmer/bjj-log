@@ -35,7 +35,7 @@ constraint, so anything that plain code can do makes no model call.
 - **One path to a model.** `runJob` in `lib/ai/run.ts` is the only caller of a provider.
   Each job in `lib/ai/jobs/` has a fixed input builder, an output validator, a short
   system prompt, and a hard output-token cap. The jobs are `tagNote`, `cleanNote`,
-  `tagCleanup`, and three registered but not yet called: `dailyBrief`, `weeklySummary`,
+  `summariseRamble`, `tagCleanup`, and three registered but not yet called: `dailyBrief`, `weeklySummary`,
   `monthlyRecap`.
 - **Saved outputs.** Each output is stored with a hash of the job name, prompt version,
   and input. A matching hash returns the saved output with no call. A reply the
@@ -50,27 +50,47 @@ constraint, so anything that plain code can do makes no model call.
   a note whose tags were changed by hand and an unchanged note, then matches every
   existing tag name found in the text, with a plural or verb ending allowed ("armbars")
   and a mention right after a cue like "like an" or "instead of" ignored. It calls
-  `tagNote` only when no tag matches or a glossary technique with no tag is mentioned
-  at least as often as the top matched tag, and saves the matches then the model's
-  tags, five at most. A save that leaves the text unchanged asks for nothing.
+  `tagNote` when no tag matches or the note really mentions any glossary technique the
+  matches don't cover, even once, since a note often covers class and then rolls. The
+  model gets the existing tags with their note counts and up to five tags back, and saves
+  the matches then the model's tags, five at most. Every new tag name, from the model or
+  typed by hand, goes through `canonicalTag` in `lib/ai/tagName.ts`: lowercase, hyphens as
+  spaces, glossary spelling, and plural forms folded onto an existing or glossary name,
+  so "Heel Hooks" lands on "heel hook". A summarised ramble is tagged from its organised
+  part only. A save that leaves the text unchanged asks for nothing.
   Notes never checked are picked up on a later page load, five at most, or all at once
   from the Untagged tab of the Tags screen. Catch-up skips a note that fails and stops
   after two failures in a row.
 - **Few queries.** `GET /api/ai/tags` reads everything in one statement (`getTagState`
   in `lib/ai/store.ts`), and both tag handlers read their note, its tags, and the known
   tags in one (`loadTagContext`). Tag rows are written as arrays, one statement for any
-  number of tags. Known tag names go to the model sorted, so the same tags always give
-  the same input hash.
+  number of tags. Known tag names go to the model sorted, so the same tags and counts
+  always give the same input hash.
 - **Hand tagging.** `PUT /api/ai/tag` replaces a note's whole tag set. Each add or remove
   in the tag editor saves at once, on the journal and on the Tags screen. It needs no
   model and no key. The editor also offers existing tags found in the note text as
   one-tap suggestions, computed in the browser by `suggestTags` in `lib/tagIndex.ts`.
+  A tag exists only while a note carries it: a hand edit or re-tag that takes a tag off
+  its last note deletes the tag too, so a typo doesn't stay in the list or keep being
+  offered to the model.
+- **Fixing a tag.** Each tag's page can merge it into another tag
+  (`POST /api/ai/cleanup/merge`) or delete it from every note (`DELETE /api/ai/tags`).
+  Both confirm inline first. Deleting leaves the notes' tag state alone, so an unchanged
+  note is not re-tagged.
 - **Lookup.** The Tags screen at `/tags` is built in the browser from data already
   loaded: `buildTagIndex` groups tags by bucket with a note count and the last date, and
   `searchNotes` matches note text. Neither makes a request or a model call.
 - **Cleaning.** `lib/glossary.ts` suggests spelling fixes for technique names in the
   browser with no call. A grammar check runs `cleanNote` only when its button is pressed.
   Accepting a suggestion changes the editor draft, which the user then saves.
+- **Ramble mode.** A note dictated in one go with the phone keyboard is organised on
+  request: "Summarise ramble" sends the draft to `POST /api/ai/ramble`, which runs
+  `summariseRamble` and returns a new draft. It holds a one-line summary, sections for
+  what was learned, what worked, problems and questions, `next:` lines for next time,
+  then the dictated words unchanged under the marker line `--- Ramble (as dictated) ---`
+  (`lib/ramble.ts`). Everything stays in the note text, so there is no schema change. The
+  user previews it and presses "Use this", then saves as usual. Summarising again starts
+  from the words under the marker, never from an earlier summary.
 - **Tag cleanup.** `tagCleanup` receives tag names and counts, never note text, and
   returns suggested merges. A merge happens only when the user accepts it.
 - **Cost.** Every model call records its job, model, and input and output token counts

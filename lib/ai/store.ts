@@ -160,6 +160,26 @@ async function ensureTags(client: PoolClient, tags: NewTag[]): Promise<void> {
   if (created.length) await client.query(NEW_TAGS, [created.map((tag) => tag.name), created.map((tag) => tag.newBucket)]);
 }
 
+/** The tags a note carries right now, read inside the caller's transaction. */
+async function currentTagNames(client: PoolClient, date: string): Promise<string[]> {
+  const { rows } = await client.query<{ tag: string }>("SELECT tag FROM bjj_entry_tags WHERE entry_date = $1", [date]);
+  return rows.map((row) => row.tag);
+}
+
+/**
+ * Removes the given tags when no note carries them any more. A tag exists only because a
+ * note had it, so one taken off its last note (a typo, a wrong guess) would otherwise sit
+ * in the list forever and keep being offered to the model.
+ */
+async function dropUnusedTags(client: PoolClient, names: string[]): Promise<void> {
+  if (names.length === 0) return;
+  await client.query(
+    `DELETE FROM bjj_tags t WHERE t.name = ANY($1::text[])
+     AND NOT EXISTS (SELECT 1 FROM bjj_entry_tags e WHERE e.tag = t.name)`,
+    [names],
+  );
+}
+
 async function addEntryTags(client: PoolClient, date: string, names: string[], source: TagSource): Promise<void> {
   if (names.length) await client.query(ADD_ENTRY_TAGS, [date, names, source]);
 }
@@ -174,9 +194,12 @@ export function saveJobTags(date: string, tags: NewTag[], source: "code" | "ai",
       [date, textHash],
     );
     if ((state.rowCount ?? 0) === 0) return false;
+    const before = await currentTagNames(client, date);
     await client.query("DELETE FROM bjj_entry_tags WHERE entry_date = $1", [date]);
     await ensureTags(client, tags);
-    await addEntryTags(client, date, tags.map((tag) => tag.name), source);
+    const names = tags.map((tag) => tag.name);
+    await addEntryTags(client, date, names, source);
+    await dropUnusedTags(client, before.filter((name) => !names.includes(name)));
     return true;
   });
 }
@@ -189,11 +212,13 @@ export function saveUserTags(date: string, tags: NewTag[], textHash: string): Pr
        ON CONFLICT (entry_date) DO UPDATE SET text_hash = EXCLUDED.text_hash, by_user = true, updated_at = now()`,
       [date, textHash],
     );
+    const before = await currentTagNames(client, date);
     await ensureTags(client, tags);
     const names = tags.map((t) => t.name);
     await client.query("DELETE FROM bjj_entry_tags WHERE entry_date = $1 AND NOT (tag = ANY($2::text[]))", [date, names]);
     // Rows that stay keep their original source.
     await addEntryTags(client, date, names, "user");
+    await dropUnusedTags(client, before.filter((name) => !names.includes(name)));
     const { rows } = await client.query<EntryTagRow>(
       "SELECT tag AS name, source FROM bjj_entry_tags WHERE entry_date = $1 ORDER BY created_at, tag",
       [date],
@@ -222,6 +247,21 @@ export function mergeTags(from: string, into: string): Promise<number | null> {
     const moved = await client.query("UPDATE bjj_entry_tags SET tag = $2 WHERE tag = $1", [from, into]);
     await client.query("DELETE FROM bjj_tags WHERE name = $1", [from]);
     return (dropped.rowCount ?? 0) + (moved.rowCount ?? 0);
+  });
+}
+
+/**
+ * Deletes a tag everywhere: it comes off every note that has it. The notes' tag state is
+ * left alone, so an unchanged note is not re-tagged, and once the tag is gone it is no
+ * longer offered to the model. Returns how many notes lost it, or null when no such tag exists.
+ */
+export function deleteTag(name: string): Promise<number | null> {
+  return inTransaction(async (client) => {
+    const found = await client.query("SELECT name FROM bjj_tags WHERE name = $1 FOR UPDATE", [name]);
+    if ((found.rowCount ?? 0) === 0) return null;
+    const removed = await client.query("DELETE FROM bjj_entry_tags WHERE tag = $1", [name]);
+    await client.query("DELETE FROM bjj_tags WHERE name = $1", [name]);
+    return removed.rowCount ?? 0;
   });
 }
 

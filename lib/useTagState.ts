@@ -41,11 +41,16 @@ export function useTagState() {
     for (const [name, bucket] of Object.entries(result.buckets)) {
       if (!Object.hasOwn(tags, name) && result.tags.some(tag => tag.name === name)) tags[name] = bucket;
     }
+    const entryTags = { ...previous.entryTags, [date]: { tags: result.tags, byUser: result.byUser } };
+    // The server deletes a tag taken off its last note, so the list here drops it too.
+    for (const { name } of previous.entryTags[date]?.tags ?? []) {
+      if (!Object.values(entryTags).some(item => item.tags.some(tag => tag.name === name))) delete tags[name];
+    }
     const wasPending = previous.pending.includes(date);
     commit({
       ...previous,
       tags,
-      entryTags: { ...previous.entryTags, [date]: { tags: result.tags, byUser: result.byUser } },
+      entryTags,
       pending: previous.pending.filter(item => item !== date),
       pendingCount: wasPending ? Math.max(0, previous.pendingCount - 1) : previous.pendingCount,
     });

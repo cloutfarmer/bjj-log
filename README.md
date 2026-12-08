@@ -16,6 +16,8 @@ Built with Next.js, React, TypeScript, and Postgres, and deployed on Vercel. I u
 - Long entries that collapse behind a "Show more" toggle
 - Technique tags: up to five per note, added by hand, from one-tap suggestions, or by optional AI tagging. Each tag sits in a broad bucket such as guard or passing
 - A Tags screen that lists every tag with its note count and the last time you trained it, opens every note for a tag, and searches note text. An Untagged screen works through old notes with no tag
+- Ramble mode: dictate a messy note with the phone keyboard, press "Summarise ramble", and get it organised into what you learned, what worked, problems, questions and next-time items, with your words kept underneath exactly as you said them
+- Fix a wrong tag from its page: merge it into the right tag or delete it from every note
 - A note cleaner that suggests spelling fixes for technique names, such as "de la hiva" to "de la riva", with no AI call, plus a grammar check on request. Nothing changes until you accept it
 - Password-protected access with signed, expiring sessions
 - Safe, repeatable import of notes from the app's earlier browser-only version

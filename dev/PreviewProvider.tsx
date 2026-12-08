@@ -11,6 +11,7 @@ import { SaveConflictError } from "../lib/entrySync";
 import { MAX_TAGS_PER_ENTRY } from "../lib/ai/tagMatch";
 import { suggestTags } from "../lib/tagIndex";
 import { JournalContext, tagHref, useDraftGuard } from "../lib/useJournal";
+import { formatRamble, rambleSource } from "../lib/ramble";
 import { buildPreviewFixtures } from "./fixtures";
 import styles from "./PreviewProvider.module.css";
 
@@ -86,11 +87,36 @@ export default function PreviewProvider({ children }: { children: ReactNode }) {
       return { ...previous, [date]: { tags: [...current, { name, source: "user" }], byUser: true } };
     });
   }
+  // A tag taken off its last note goes away, as in the real journal.
   function removeTag(date: string, name: string) {
-    setEntryTags(previous => ({
-      ...previous,
-      [date]: { tags: (previous[date]?.tags ?? []).filter(tag => tag.name !== name), byUser: true },
-    }));
+    setEntryTags(previous => {
+      const next = {
+        ...previous,
+        [date]: { tags: (previous[date]?.tags ?? []).filter(tag => tag.name !== name), byUser: true },
+      };
+      if (!Object.values(next).some(item => item.tags.some(tag => tag.name === name))) {
+        setTags(known => Object.fromEntries(Object.entries(known).filter(([other]) => other !== name)));
+      }
+      return next;
+    });
+  }
+  async function removeTagEverywhere(name: string) {
+    setTags(previous => Object.fromEntries(Object.entries(previous).filter(([other]) => other !== name)));
+    setEntryTags(previous => Object.fromEntries(Object.entries(previous).map(([date, item]) => [
+      date,
+      { ...item, tags: item.tags.filter(tag => tag.name !== name) },
+    ])));
+    return true;
+  }
+  // No model here: each sentence becomes a bullet, so the layout can be checked.
+  async function summariseRamble(_date: string, text: string) {
+    const raw = rambleSource(text);
+    const sentences = raw.split(/(?<=[.!?])\s+/).map(line => line.trim()).filter(Boolean);
+    if (sentences.length === 0) return "";
+    return formatRamble(
+      { summary: "Made-up summary of the ramble.", learned: sentences, worked: [], problems: [], questions: [], next: ["Made-up next item."] },
+      raw,
+    );
   }
   async function autoTag(date: string) {
     const { tags: known, entryTags: current } = latest.current;
@@ -156,7 +182,9 @@ export default function PreviewProvider({ children }: { children: ReactNode }) {
     autoTag,
     findMerges: async () => (fixtures?.cleanupMerges ?? []).filter(item => item.from in tags && item.into in tags),
     merge,
+    removeTagEverywhere,
     loadUsage: async () => fixtures?.usage ?? null,
+    summariseRamble,
   };
 
   return (

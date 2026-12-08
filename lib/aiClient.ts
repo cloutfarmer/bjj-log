@@ -114,6 +114,23 @@ export async function requestClean(date: string, text: string): Promise<TextEdit
   }
 }
 
+/**
+ * Asks for an organised version of a dictated note. It saves nothing: the caller hands the
+ * new draft to the editor. Resolves to "" when the note had nothing to organise, null on failure.
+ */
+export async function requestRamble(date: string, text: string): Promise<string | null> {
+  try {
+    const response = await fetch("/api/ai/ramble", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ date, text }) });
+    if (!response.ok) return null;
+    const body: unknown = await response.json();
+    if (!isRecord(body)) return null;
+    if (body.text === null) return "";
+    return typeof body.text === "string" ? body.text : null;
+  } catch {
+    return null;
+  }
+}
+
 export function requestTag(date: string): Promise<TagResult | null> {
   return send("POST", { date });
 }
@@ -147,6 +164,16 @@ export async function requestCleanup(): Promise<TagMerge[] | null> {
 export async function mergeTags(from: string, into: string): Promise<boolean> {
   try {
     const response = await fetch("/api/ai/cleanup/merge", { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ from, into }) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Deletes one tag from every note. True only when the server answered 2xx. */
+export async function deleteTag(name: string): Promise<boolean> {
+  try {
+    const response = await fetch("/api/ai/tags", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ name }) });
     return response.ok;
   } catch {
     return false;

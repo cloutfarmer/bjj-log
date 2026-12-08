@@ -14,7 +14,7 @@ const EMPTY_ENTRY: JournalEntryData = { text: "", sessionTypes: [], attire: null
 
 /** The Journal screen: pick a day of the week, read or write its entry, and reopen a recent one. */
 export default function Journal() {
-  const { entries, selectedDate, selectDate, busy, dirty, setDirty, save, adopt, tagState, editorProps, checkGrammar } = useJournal();
+  const { entries, selectedDate, selectDate, busy, dirty, setDirty, save, adopt, tagState, editorProps, checkGrammar, summariseRamble } = useJournal();
 
   useEffect(() => {
     // "Open in journal" links arrive as ?date=YYYY-MM-DD. The date is taken once, then removed,
@@ -57,6 +57,7 @@ export default function Journal() {
               onDirtyChange={setDirty}
               tagging={tagging}
               onCheckGrammar={checkGrammar}
+              onSummariseRamble={summariseRamble}
             />
           </div>
         </div>

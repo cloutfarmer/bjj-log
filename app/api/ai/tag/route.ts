@@ -8,7 +8,9 @@ import { JOBS } from "../../../../lib/ai/jobs";
 import { anthropicProvider } from "../../../../lib/ai/provider";
 import { runJob } from "../../../../lib/ai/run";
 import { MAX_TAGS_PER_ENTRY, matchTags, needsModel } from "../../../../lib/ai/tagMatch";
-import { getEntryTags, listTags, loadTagContext, pgStore, saveJobTags, saveUserTags } from "../../../../lib/ai/store";
+import { textForTagging } from "../../../../lib/ramble";
+import { canonicalTag } from "../../../../lib/ai/tagName";
+import { getEntryTags, listTags, loadTagContext, pgStore, saveJobTags, saveUserTags, tagCounts } from "../../../../lib/ai/store";
 
 import type { NewTag } from "../../../../lib/ai/store";
 
@@ -30,12 +32,6 @@ function reply(tags: Tagged, byUser: boolean, known: Record<string, string>, ext
   const body: { tags: Tagged; byUser: boolean; buckets: Record<string, string>; called?: boolean } = { tags, byUser, buckets };
   if (called !== undefined) body.called = called;
   return Response.json(body, { headers: HEADERS });
-}
-
-function normalizeName(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const name = raw.trim().toLowerCase().replace(/\s+/g, " ");
-  return name.length >= 1 && name.length <= 40 ? name : null;
 }
 
 // The server reads the note itself; it never trusts text sent by the client here.
@@ -68,20 +64,24 @@ export async function POST(request: Request) {
       return reply(latest?.tags ?? [], latest?.byUser ?? true, await listTags(), {}, false);
     };
 
-    // Code matches alone finish only when no glossary technique outweighs them; otherwise the
-    // model reads the note too and its tags are added after the code matches.
-    const matched = matchTags(text, knownNames, normalizeTerms);
+    // Code matches alone finish only when the note mentions no untagged glossary technique;
+    // otherwise the model reads the note too and its tags are added after the code matches.
+    // A summarised ramble is matched on its organised part, the same text the model reads.
+    const tagText = textForTagging(text);
+    const matched = matchTags(tagText, knownNames, normalizeTerms);
     const fromCode: NewTag[] = matched.map((name) => ({ name, newBucket: null }));
-    if (matched.length && !needsModel(text, knownNames, GLOSSARY, normalizeTerms)) {
+    if (matched.length && !needsModel(tagText, knownNames, GLOSSARY, normalizeTerms)) {
       return await finish(fromCode, "code", false);
     }
 
     const key = apiKey();
     if (key === null) return new Response(UNAVAILABLE, { status: 503 });
+    const counts: Record<string, number> = {};
+    for (const { name, count } of await tagCounts()) counts[name] = count;
     const result = await runJob(
       JOBS.tagNote,
       date,
-      { text, tags: knownNames },
+      { text, tags: knownNames, counts },
       { store: pgStore, provider: anthropicProvider(key), model: modelFor("tagNote") },
     );
     if (!result.ok) return new Response(UNAVAILABLE, { status: 503 });
@@ -106,11 +106,9 @@ export async function PUT(request: Request) {
   const date: string = body.date;
   const raw: unknown = body.tags;
   if (!Array.isArray(raw) || raw.length > MAX_TAGS_PER_ENTRY) return new Response("Invalid tags", { status: 400 });
-  const wanted: { name: string; bucket: unknown }[] = [];
   for (const item of raw) {
-    const name = normalizeName(typeof item === "object" && item !== null ? (item as { name?: unknown }).name : undefined);
-    if (name === null) return new Response("Invalid tag", { status: 400 });
-    wanted.push({ name, bucket: (item as { bucket?: unknown }).bucket });
+    if (typeof item !== "object" || item === null) return new Response("Invalid tag", { status: 400 });
+    if (canonicalTag((item as { name?: unknown }).name, []) === null) return new Response("Invalid tag", { status: 400 });
   }
   try {
     const context = await loadTagContext(date);
@@ -120,12 +118,14 @@ export async function PUT(request: Request) {
     const names = Object.keys(known);
     const tags: NewTag[] = [];
     const extra: Record<string, string> = {};
-    for (const { name, bucket } of wanted) {
-      const existing = names.find((t) => t.toLowerCase() === name);
-      const final = existing ?? name;
-      if (tags.some((t) => t.name === final)) continue;
-      if (existing !== undefined) {
-        tags.push({ name: existing, newBucket: null });
+    for (const item of raw as { name?: unknown; bucket?: unknown }[]) {
+      // The same spelling rules as the model's tags, so "Heel Hooks" lands on "heel hook".
+      const name = canonicalTag(item.name, names);
+      if (name === null) return new Response("Invalid tag", { status: 400 });
+      const bucket = item.bucket;
+      if (tags.some((t) => t.name === name)) continue;
+      if (names.includes(name)) {
+        tags.push({ name, newBucket: null });
       } else {
         if (!isBucket(bucket)) return new Response("Invalid bucket", { status: 400 });
         tags.push({ name, newBucket: bucket });
