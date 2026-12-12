@@ -53,7 +53,10 @@ constraint, so anything that plain code can do makes no model call.
   `tagNote` when no tag matches or the note really mentions any glossary technique the
   matches don't cover, even once, since a note often covers class and then rolls. The
   model gets the existing tags with their note counts and up to five tags back, and saves
-  the matches then the model's tags, five at most. Every new tag name, from the model or
+  the matches then the model's tags, five at most. If the model is needed but there is
+  no key or the call fails, the code matches are saved anyway with an empty text hash
+  (`RETRY_HASH` in `lib/ai/tagMatch.ts`), so the note stays pending and a later request
+  asks the model again; with no code match the route answers 503. Every new tag name, from the model or
   typed by hand, goes through `canonicalTag` in `lib/ai/tagName.ts`: lowercase, hyphens as
   spaces, glossary spelling, and plural forms folded onto an existing or glossary name,
   so "Heel Hooks" lands on "heel hook". A summarised ramble is tagged from its organised
@@ -249,7 +252,8 @@ and stay blue when none is recorded.
 - Note text leaves the app only through `lib/ai/provider.ts`, to the configured model
   provider, and only for `tagNote` and `cleanNote`. Components hold no prompt text and
   never call a provider. `ANTHROPIC_API_KEY` is read on the server only.
-- If the key or the AI tables are missing, `/api/ai/*` answers 503 and the journal works
+- If the key or the AI tables are missing, `/api/ai/*` answers 503 (except a tag request
+  with code matches, which saves them as described under Tagging) and the journal works
   as it did before, with no tag UI.
 - The `/dev` previews exist only under `next dev`. `next.config.mjs` adds the
   `dev.tsx` extension only in development, so production builds never compile the

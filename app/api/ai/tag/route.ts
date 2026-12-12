@@ -7,7 +7,7 @@ import { isBucket } from "../../../../lib/ai/buckets";
 import { JOBS } from "../../../../lib/ai/jobs";
 import { anthropicProvider } from "../../../../lib/ai/provider";
 import { runJob } from "../../../../lib/ai/run";
-import { MAX_TAGS_PER_ENTRY, matchTags, needsModel } from "../../../../lib/ai/tagMatch";
+import { MAX_TAGS_PER_ENTRY, matchTags, needsModel, outageFallback } from "../../../../lib/ai/tagMatch";
 import { textForTagging } from "../../../../lib/ramble";
 import { canonicalTag } from "../../../../lib/ai/tagName";
 import { getEntryTags, listTags, loadTagContext, pgStore, saveJobTags, saveUserTags, tagCounts } from "../../../../lib/ai/store";
@@ -53,8 +53,8 @@ export async function POST(request: Request) {
       return reply(current.tags, current.byUser, known, {}, false);
     }
 
-    const finish = async (tags: NewTag[], source: "code" | "ai", called: boolean) => {
-      if (await saveJobTags(date, tags, source, hash)) {
+    const finish = async (tags: NewTag[], source: "code" | "ai", called: boolean, savedHash = hash) => {
+      if (await saveJobTags(date, tags, source, savedHash)) {
         const extra: Record<string, string> = {};
         for (const t of tags) if (t.newBucket !== null) extra[t.name] = t.newBucket;
         return reply(tags.map((t) => ({ name: t.name, source })), false, known, extra, called);
@@ -74,8 +74,16 @@ export async function POST(request: Request) {
       return await finish(fromCode, "code", false);
     }
 
+    // With the model unavailable, code matches are still saved, but the note stays pending
+    // so a later request asks the model again.
+    const unavailable = async () => {
+      const kept = outageFallback(matched);
+      if (kept === null) return new Response(UNAVAILABLE, { status: 503 });
+      return await finish(kept.tags.map((name) => ({ name, newBucket: null })), "code", false, kept.textHash);
+    };
+
     const key = apiKey();
-    if (key === null) return new Response(UNAVAILABLE, { status: 503 });
+    if (key === null) return await unavailable();
     const counts: Record<string, number> = {};
     for (const { name, count } of await tagCounts()) counts[name] = count;
     const result = await runJob(
@@ -84,7 +92,7 @@ export async function POST(request: Request) {
       { text, tags: knownNames, counts },
       { store: pgStore, provider: anthropicProvider(key), model: modelFor("tagNote") },
     );
-    if (!result.ok) return new Response(UNAVAILABLE, { status: 503 });
+    if (!result.ok) return await unavailable();
     const merged: NewTag[] = [...fromCode];
     for (const t of result.output.tags) {
       if (!merged.some((m) => m.name === t.tag)) merged.push({ name: t.tag, newBucket: t.bucket });
