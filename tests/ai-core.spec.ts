@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { compactNote, compactNotes, countNotes, formatCounts, openNextItems } from "../lib/ai/context";
 import type { NoteForContext } from "../lib/ai/context";
+import { hashText } from "../lib/ai/hash";
 import { JOBS } from "../lib/ai/jobs";
 import { extractJson } from "../lib/ai/jobs/json";
 import { runJob } from "../lib/ai/run";
-import { countMentions, matchTag, matchTags, needsModel } from "../lib/ai/tagMatch";
+import { MAX_TAGS_PER_ENTRY, RETRY_HASH, countMentions, matchTag, matchTags, needsModel, outageFallback } from "../lib/ai/tagMatch";
 import type { JobName, Provider, ProviderResponse, RunRecord, SavedOutput, Store } from "../lib/ai/types";
 import { parseNextItems, stripNextItems } from "../lib/nextItems";
 
@@ -351,4 +352,21 @@ test("needsModel asks the model when known tags miss the main technique", () => 
   expect(
     needsModel("Leg drag, leg drag, then side control, then side control, side control.", ["leg drag"], ["leg drag", "side control"]),
   ).toBe(true);
+});
+
+// Issue #14: with the model down, a note that also needs the model kept no tags at all.
+test("outageFallback keeps code matches pending when the model is unavailable", () => {
+  const text = "Leg drag to start, then side control, side control, and more side control.";
+  const known = ["leg drag"];
+  const glossary = ["leg drag", "side control"];
+  const matched = matchTags(text, known);
+  expect(matched).toEqual(["leg drag"]);
+  expect(needsModel(text, known, glossary)).toBe(true);
+  expect(outageFallback(matched)).toEqual({ tags: ["leg drag"], textHash: RETRY_HASH });
+  // The saved hash never equals a real one, so the note is asked about again.
+  expect(RETRY_HASH).not.toBe(hashText(text));
+  expect(RETRY_HASH).not.toMatch(/^[0-9a-f]{64}$/);
+  expect(outageFallback([])).toBeNull();
+  const many = ["a", "b", "c", "d", "e", "f", "g"];
+  expect(outageFallback(many)?.tags).toHaveLength(MAX_TAGS_PER_ENTRY);
 });

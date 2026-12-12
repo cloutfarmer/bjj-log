@@ -124,8 +124,22 @@ Each entry gives the date, environment, what ran, and the result.
   rows, 5 tag rows) and sent to `POST /api/ai/tag` again. The note behind the fix got
   the right tags from text alone with no model call; the other two made one model call
   each and saved text matches together with model tags.
+- 2026-12-12, LOCAL, no database, on `fix/model-outage-tags` (based on `dev` at
+  `96aa1de`), issue #14: when `POST /api/ai/tag` needed the model and the key was
+  missing or the call failed, it answered 503 and dropped the code matches. It now saves
+  them with `RETRY_HASH`, so the note stays pending and is asked about again; with no code
+  match it still answers 503. Regression test on made-up text in `tests/ai-core.spec.ts`.
+  `npm run typecheck`, `npm run lint`, `npm run build` (from a copy with no `.env.local`;
+  no `/dev` route listed), `git diff --check` and the seven pure specs (78 tests) passed.
 
 ## Unverified
+
+- On `fix/model-outage-tags`, the route change has not run against a database or a
+  server: that `saveJobTags` stores the empty hash, that the note then shows as pending,
+  and that a later request with the model up replaces the code-only tags. A note saved
+  this way leaves the Untagged list (it has tags) but stays in the pending set, so the
+  page-load catch-up retries it; during a long outage it counts each such retry as a
+  success, because the route answers 200 (inferred from `lib/useJournal.tsx`).
 
 - On `feature/screens-data-flow`, nothing has run against a database: the SQL in
   `app/api/entries/route.ts` and `lib/ai/store.ts`, versioned saves, the 409 answer, the

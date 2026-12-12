@@ -127,3 +127,19 @@ export function matchTag(
 ): string | null {
   return matchTags(text, tagNames, normalize)[0] ?? null;
 }
+
+/**
+ * Saved as the text hash when code matches stand in for a model that could not be
+ * asked. A sha-256 hex digest is never empty, so the note stays pending and a later
+ * request asks the model again.
+ */
+export const RETRY_HASH = "";
+
+/**
+ * What to save when the model was needed but is unavailable: the code matches, kept
+ * pending with RETRY_HASH. Null when there is nothing to save, so the caller answers 503.
+ */
+export function outageFallback(codeMatches: readonly string[]): { tags: string[]; textHash: string } | null {
+  if (codeMatches.length === 0) return null;
+  return { tags: codeMatches.slice(0, MAX_TAGS_PER_ENTRY), textHash: RETRY_HASH };
+}
